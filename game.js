@@ -134,6 +134,46 @@ let drumRotationSpeed = 2.0;
 let drumRotationDir = 1; // 1 = CW, -1 = CCW
 const MIN_DRUM_SPEED = 0;
 const MAX_DRUM_SPEED = 10;
+let audioCtx = null;
+let drumSoundTimer = 0;
+const collectionEffects = [];
+
+function getAudioContext() {
+  if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function playTone(freq, duration, type = 'sine', volume = 0.08) {
+  const ctxAudio = getAudioContext();
+  if (!ctxAudio) return;
+  const osc = ctxAudio.createOscillator();
+  const gain = ctxAudio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, ctxAudio.currentTime);
+  gain.gain.setValueAtTime(volume, ctxAudio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(ctxAudio.destination);
+  osc.start();
+  osc.stop(ctxAudio.currentTime + duration);
+}
+
+function spawnCollectionEffect(x, y, color, text) {
+  collectionEffects.push({
+    x,
+    y,
+    radius: 12,
+    alpha: 1,
+    color,
+    text
+  });
+}
 let lastTime = 0;
 let elapsedTime = 0;
 
@@ -1240,6 +1280,7 @@ function updateWindGust(deltaTime) {
       windGust.activeTimer = 3.0;
       windGust.direction = Math.random() < 0.5 ? -1 : 1;
       showMessage(`Wind Gust! (${windGust.direction === 1 ? '→ Right' : '← Left'})`);
+      playTone(180, 0.28, 'triangle', 0.06);
     }
   }
 }
@@ -1321,12 +1362,16 @@ function updateOres(deltaTime) {
             if (newLevel > level) {
               level = newLevel;
               showMessage(`Level Up! Reached Level ${level}`);
+              playTone(660, 0.22, 'sine', 0.1);
             } else {
               showMessage(`Collected ${token.type.name}! (+10 pts)`);
+              playTone(520, 0.15, 'sine', 0.08);
             }
+            spawnCollectionEffect(hitRing.x, hitRing.y, hitRing.color, '+10');
           } else {
             score = Math.max(0, score - 5);
             showMessage(`Wrong ring for ${token.type.name}! (-5 pts)`);
+            playTone(150, 0.2, 'sawtooth', 0.06);
           }
           // Reset ore token back to drum orbit
           token.state = 'orbiting';
@@ -1411,6 +1456,26 @@ function update(deltaTime) {
   for (const drum of densityDrums) {
     drum.rotation += drumRotationSpeed * drumRotationDir * deltaTime;
   }
+
+  // Drum rotation sound pulse when drums are spinning
+  if (drumRotationSpeed > 0 && gameState === 'playing') {
+    drumSoundTimer -= deltaTime;
+    if (drumSoundTimer <= 0) {
+      playTone(90 + drumRotationSpeed * 12, 0.06, 'triangle', 0.025);
+      drumSoundTimer = Math.max(0.18, 0.65 - drumRotationSpeed * 0.045);
+    }
+  }
+
+  // Update visual collection effects
+  for (let i = collectionEffects.length - 1; i >= 0; i--) {
+    const fx = collectionEffects[i];
+    fx.radius += 45 * deltaTime;
+    fx.y -= 18 * deltaTime;
+    fx.alpha -= 1.6 * deltaTime;
+    if (fx.alpha <= 0) {
+      collectionEffects.splice(i, 1);
+    }
+  }
   if (interactionMessageTimer > 0) {
     interactionMessageTimer = Math.max(0, interactionMessageTimer - deltaTime);
   }
@@ -1470,6 +1535,20 @@ function render() {
   drawPlayer();
   drawEmbers();
   drawWindIndicators();
+  for (const fx of collectionEffects) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, fx.alpha);
+    ctx.strokeStyle = fx.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(fx.x, fx.y, fx.radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffd082';
+    ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(fx.text, fx.x, fx.y - fx.radius * 0.6);
+    ctx.restore();
+  }
   drawInteractionUI();
 }
 
