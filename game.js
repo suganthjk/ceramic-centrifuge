@@ -166,6 +166,53 @@ const embers = Array.from({ length: 18 }, (_, i) => ({
   alpha: 0.4 + Math.random() * 0.5
 }));
 
+const densityDrums = [
+  {
+    id: 'drum-left-1',
+    chamber: 'left',
+    x: 136,
+    y: FLOOR_Y - 54,
+    radius: 22,
+    density: 'High',
+    rimColor: '#8c6b58',
+    coreColor: '#5f9e8f',
+    rotation: 0
+  },
+  {
+    id: 'drum-left-2',
+    chamber: 'left',
+    x: 184,
+    y: FLOOR_Y - 54,
+    radius: 22,
+    density: 'Low',
+    rimColor: '#8c6b58',
+    coreColor: '#d9cbb8',
+    rotation: 0.6
+  },
+  {
+    id: 'drum-right-1',
+    chamber: 'right',
+    x: 616,
+    y: FLOOR_Y - 54,
+    radius: 22,
+    density: 'Medium',
+    rimColor: '#8c6b58',
+    coreColor: '#3d6b99',
+    rotation: 0.3
+  },
+  {
+    id: 'drum-right-2',
+    chamber: 'right',
+    x: 664,
+    y: FLOOR_Y - 54,
+    radius: 22,
+    density: 'High',
+    rimColor: '#8c6b58',
+    coreColor: '#c87d55',
+    rotation: 1.1
+  }
+];
+
 function updateEmbers(deltaTime) {
   for (const ember of embers) {
     ember.y -= ember.speedY * deltaTime;
@@ -333,6 +380,45 @@ function drawKilnDecorations() {
     ctx.beginPath();
     ctx.arc(px, py, r * 0.65, 0, Math.PI * 2);
     ctx.fill();
+  }
+}
+
+function drawDensityDrums() {
+  for (const drum of densityDrums) {
+    ctx.save();
+    ctx.translate(drum.x, drum.y);
+    ctx.rotate(drum.rotation);
+
+    // Outer ceramic drum body
+    ctx.fillStyle = drum.rimColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, drum.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner density core
+    ctx.fillStyle = drum.coreColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, drum.radius * 0.68, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Drum rim & cross-spokes
+    ctx.strokeStyle = '#241915';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, drum.radius, 0, Math.PI * 2);
+    ctx.moveTo(-drum.radius * 0.68, 0);
+    ctx.lineTo(drum.radius * 0.68, 0);
+    ctx.moveTo(0, -drum.radius * 0.68);
+    ctx.lineTo(0, drum.radius * 0.68);
+    ctx.stroke();
+
+    // Center hub
+    ctx.fillStyle = '#e4e4ec';
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   }
 }
 
@@ -533,6 +619,7 @@ function render() {
   drawWalls();
   drawKilnChamber(160, FLOOR_Y, 130, 210, leftKiln && leftKiln.active ? glowPulse : -0.6);
   drawKilnChamber(640, FLOOR_Y, 130, 210, rightKiln && rightKiln.active ? glowPulse : -0.6);
+  drawDensityDrums();
   drawKilnDecorations();
   drawFloor();
   if (centrifuge) drawCentrifuge(centrifuge);
