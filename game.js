@@ -89,6 +89,13 @@ let introBannerTimer = 4.0;
 const REQUIRED_ORES = 4;
 let tutorialStep = 'rotate'; // 'rotate' -> 'separate' -> 'collect' -> 'complete'
 let hasRotatedDrums = false;
+let levelComplete = false;
+const continueButtonRect = {
+  x: CANVAS_WIDTH / 2 - 105,
+  y: CANVAS_HEIGHT / 2 + 26,
+  width: 210,
+  height: 38
+};
 
 const thermalCracks = [
   { points: [[110, 320], [135, 345], [125, 375]] },
@@ -250,6 +257,19 @@ canvas.addEventListener('click', (e) => {
   const pos = getCanvasCoords(e);
   mouse.x = pos.x;
   mouse.y = pos.y;
+
+  if (levelComplete) {
+    const b = continueButtonRect;
+    if (pos.x >= b.x && pos.x <= b.x + b.width && pos.y >= b.y && pos.y <= b.y + b.height) {
+      level = 2;
+      levelComplete = false;
+      collectedLightweight = 0;
+      collectedHeavyweight = 0;
+      thermalCracksActive = true;
+      showMessage('Welcome to Level 2! Watch out for thermal cracks.');
+    }
+    return;
+  }
 
   // Clicking directly on a density drum reverses drum rotation direction
   const clickedDrum = densityDrums.find(
@@ -994,6 +1014,46 @@ function drawInteractionUI() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(tutorialText, CANVAS_WIDTH / 2, CANVAS_HEIGHT - 25);
+
+  // Level completion modal with "Continue to Level 2" button
+  if (levelComplete) {
+    ctx.fillStyle = 'rgba(12, 8, 6, 0.72)';
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    const boxW = 380;
+    const boxH = 160;
+    const boxX = CANVAS_WIDTH / 2 - boxW / 2;
+    const boxY = CANVAS_HEIGHT / 2 - boxH / 2;
+
+    ctx.fillStyle = '#241915';
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.strokeStyle = '#5f9e8f';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+    ctx.fillStyle = '#ffd082';
+    ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`Level ${level} Complete!`, CANVAS_WIDTH / 2, boxY + 36);
+
+    ctx.fillStyle = '#e4e4ec';
+    ctx.font = '13px system-ui, -apple-system, sans-serif';
+    ctx.fillText('All required ores separated and collected!', CANVAS_WIDTH / 2, boxY + 68);
+
+    const b = continueButtonRect;
+    const isHovered =
+      mouse.x >= b.x && mouse.x <= b.x + b.width &&
+      mouse.y >= b.y && mouse.y <= b.y + b.height;
+
+    ctx.fillStyle = isHovered ? '#72b5a4' : '#5f9e8f';
+    ctx.fillRect(b.x, b.y, b.width, b.height);
+    ctx.strokeStyle = '#d9cbb8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(b.x, b.y, b.width, b.height);
+
+    ctx.fillStyle = '#121216';
+    ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Continue to Level 2', CANVAS_WIDTH / 2, b.y + b.height / 2);
+  }
 }
 
 function updateOres(deltaTime) {
@@ -1133,6 +1193,7 @@ function update(deltaTime) {
     tutorialStep = 'collect';
   } else if (tutorialStep === 'collect' && totalCollectedNow >= REQUIRED_ORES) {
     tutorialStep = 'complete';
+    levelComplete = true;
     showMessage('All required ores collected!');
   }
 }
