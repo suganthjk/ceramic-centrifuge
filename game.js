@@ -13,11 +13,131 @@ let lastTime = 0;
 let elapsedTime = 0;
 
 const keys = {};
+const mouse = { x: 0, y: 0 };
+let moveTarget = null;
+let interactionMessage = '';
+let interactionMessageTimer = 0;
+
+const interactiveObjects = [
+  {
+    id: 'left-kiln',
+    label: 'Stoke Left Kiln',
+    x: 160,
+    y: FLOOR_Y,
+    hitRadius: 70,
+    interactRange: 105,
+    active: true,
+    onInteract(obj) {
+      obj.active = !obj.active;
+      showMessage(obj.active ? 'Left Kiln stoked!' : 'Left Kiln damped.');
+    }
+  },
+  {
+    id: 'right-kiln',
+    label: 'Stoke Right Kiln',
+    x: 640,
+    y: FLOOR_Y,
+    hitRadius: 70,
+    interactRange: 105,
+    active: true,
+    onInteract(obj) {
+      obj.active = !obj.active;
+      showMessage(obj.active ? 'Right Kiln stoked!' : 'Right Kiln damped.');
+    }
+  },
+  {
+    id: 'centrifuge',
+    label: 'Spin Centrifuge',
+    x: CANVAS_WIDTH / 2,
+    y: FLOOR_Y + 25,
+    hitRadius: 36,
+    interactRange: 80,
+    active: false,
+    rotation: 0,
+    onInteract(obj) {
+      obj.active = !obj.active;
+      showMessage(obj.active ? 'Centrifuge spinning!' : 'Centrifuge stopped.');
+    }
+  }
+];
+
+function showMessage(text) {
+  interactionMessage = text;
+  interactionMessageTimer = 2.2;
+}
+
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((e.clientX - rect.left) / rect.width) * CANVAS_WIDTH,
+    y: ((e.clientY - rect.top) / rect.height) * CANVAS_HEIGHT
+  };
+}
+
+function getNearestInteractable() {
+  let nearest = null;
+  let minDist = Infinity;
+  for (const obj of interactiveObjects) {
+    const dist = Math.hypot(player.x - obj.x, player.y - obj.y);
+    if (dist <= obj.interactRange && dist < minDist) {
+      minDist = dist;
+      nearest = obj;
+    }
+  }
+  return nearest;
+}
+
+function getHoveredInteractable() {
+  for (const obj of interactiveObjects) {
+    const dist = Math.hypot(mouse.x - obj.x, mouse.y - obj.y);
+    if (dist <= obj.hitRadius) {
+      return obj;
+    }
+  }
+  return null;
+}
+
 window.addEventListener('keydown', (e) => {
-  keys[e.key.toLowerCase()] = true;
+  const key = e.key.toLowerCase();
+  if (!keys[key] && (key === 'e' || key === ' ')) {
+    const target = getNearestInteractable();
+    if (target) {
+      target.onInteract(target);
+    }
+  }
+  keys[key] = true;
 });
+
 window.addEventListener('keyup', (e) => {
   keys[e.key.toLowerCase()] = false;
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  const pos = getCanvasCoords(e);
+  mouse.x = pos.x;
+  mouse.y = pos.y;
+});
+
+canvas.addEventListener('click', (e) => {
+  const pos = getCanvasCoords(e);
+  mouse.x = pos.x;
+  mouse.y = pos.y;
+
+  const clickedObj = getHoveredInteractable();
+  if (clickedObj) {
+    const distToPlayer = Math.hypot(player.x - clickedObj.x, player.y - clickedObj.y);
+    if (distToPlayer <= clickedObj.interactRange) {
+      clickedObj.onInteract(clickedObj);
+      moveTarget = null;
+      return;
+    }
+  }
+
+  // Move player toward clicked floor position
+  moveTarget = {
+    x: Math.max(player.bounds.minX, Math.min(player.bounds.maxX, pos.x)),
+    y: Math.max(player.bounds.minY, Math.min(player.bounds.maxY, pos.y))
+  };
 });
 
 const player = {
@@ -234,13 +354,27 @@ function updatePlayer(deltaTime) {
   if (keys['arrowup'] || keys['w']) moveY -= 1;
   if (keys['arrowdown'] || keys['s']) moveY += 1;
 
-  player.isMoving = moveX !== 0 || moveY !== 0;
-
-  if (moveX !== 0 && moveY !== 0) {
-    const invSqrt2 = 1 / Math.SQRT2;
-    moveX *= invSqrt2;
-    moveY *= invSqrt2;
+  if (moveX !== 0 || moveY !== 0) {
+    // Keyboard input cancels click-to-move target
+    moveTarget = null;
+    if (moveX !== 0 && moveY !== 0) {
+      const invSqrt2 = 1 / Math.SQRT2;
+      moveX *= invSqrt2;
+      moveY *= invSqrt2;
+    }
+  } else if (moveTarget) {
+    const dx = moveTarget.x - player.x;
+    const dy = moveTarget.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 4) {
+      moveX = dx / dist;
+      moveY = dy / dist;
+    } else {
+      moveTarget = null;
+    }
   }
+
+  player.isMoving = moveX !== 0 || moveY !== 0;
 
   if (moveX !== 0) {
     player.facing = moveX > 0 ? 1 : -1;
@@ -308,10 +442,83 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawCentrifuge(obj) {
+  ctx.save();
+  ctx.translate(obj.x, obj.y);
+
+  // Pedestal base
+  ctx.fillStyle = '#5c3c2e';
+  ctx.fillRect(-20, 4, 40, 14);
+
+  // Spinning ceramic wheel
+  ctx.rotate(obj.rotation);
+  ctx.fillStyle = obj.active ? '#c87d55' : '#8c6b58';
+  ctx.beginPath();
+  ctx.arc(0, 0, 26, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#d9cbb8';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-18, 0);
+  ctx.lineTo(18, 0);
+  ctx.moveTo(0, -18);
+  ctx.lineTo(0, 18);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawInteractionUI() {
+  // Click-to-move target indicator
+  if (moveTarget) {
+    ctx.strokeStyle = 'rgba(217, 203, 184, 0.7)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(moveTarget.x, moveTarget.y, 8, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Highlight hovered or nearby interactable
+  const activeObj = getNearestInteractable() || getHoveredInteractable();
+  if (activeObj) {
+    ctx.fillStyle = 'rgba(20, 12, 9, 0.8)';
+    ctx.fillRect(activeObj.x - 78, activeObj.y - 52, 156, 24);
+    ctx.strokeStyle = '#c87d55';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(activeObj.x - 78, activeObj.y - 52, 156, 24);
+
+    ctx.fillStyle = '#e4e4ec';
+    ctx.font = '12px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`[E] / Click: ${activeObj.label}`, activeObj.x, activeObj.y - 40);
+  }
+
+  // Interaction feedback toast
+  if (interactionMessageTimer > 0) {
+    ctx.fillStyle = 'rgba(20, 12, 9, 0.85)';
+    ctx.fillRect(CANVAS_WIDTH / 2 - 120, 16, 240, 28);
+    ctx.fillStyle = '#ffd082';
+    ctx.font = '14px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(interactionMessage, CANVAS_WIDTH / 2, 30);
+  }
+}
+
 function update(deltaTime) {
   elapsedTime += deltaTime;
   updateEmbers(deltaTime);
   updatePlayer(deltaTime);
+
+  const centrifuge = interactiveObjects.find((o) => o.id === 'centrifuge');
+  if (centrifuge && centrifuge.active) {
+    centrifuge.rotation += 5 * deltaTime;
+  }
+  if (interactionMessageTimer > 0) {
+    interactionMessageTimer = Math.max(0, interactionMessageTimer - deltaTime);
+  }
 }
 
 function render() {
@@ -319,14 +526,19 @@ function render() {
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
   const glowPulse = Math.sin(elapsedTime * 3.2) * 0.5 + 0.5;
+  const leftKiln = interactiveObjects.find((o) => o.id === 'left-kiln');
+  const rightKiln = interactiveObjects.find((o) => o.id === 'right-kiln');
+  const centrifuge = interactiveObjects.find((o) => o.id === 'centrifuge');
 
   drawWalls();
-  drawKilnChamber(160, FLOOR_Y, 130, 210, glowPulse);
-  drawKilnChamber(640, FLOOR_Y, 130, 210, glowPulse);
+  drawKilnChamber(160, FLOOR_Y, 130, 210, leftKiln && leftKiln.active ? glowPulse : -0.6);
+  drawKilnChamber(640, FLOOR_Y, 130, 210, rightKiln && rightKiln.active ? glowPulse : -0.6);
   drawKilnDecorations();
   drawFloor();
+  if (centrifuge) drawCentrifuge(centrifuge);
   drawPlayer();
   drawEmbers();
+  drawInteractionUI();
 }
 
 function gameLoop(timestamp) {
