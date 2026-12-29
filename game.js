@@ -85,6 +85,7 @@ let level = 1;
 let collectedLightweight = 0;
 let collectedHeavyweight = 0;
 let thermalCracksActive = false; // Kept inactive in the introduction kiln chamber
+let hazardCooldown = 0;
 let introBannerTimer = 4.0;
 const REQUIRED_ORES = 4;
 let tutorialStep = 'rotate'; // 'rotate' -> 'separate' -> 'collect' -> 'complete'
@@ -105,9 +106,9 @@ const continueButtonRect = {
 };
 
 const thermalCracks = [
-  { points: [[110, 320], [135, 345], [125, 375]] },
-  { points: [[670, 310], [648, 340], [662, 370]] },
-  { points: [[340, 490], [385, 515], [420, 505]] }
+  { points: [[150, FLOOR_Y + 35], [195, FLOOR_Y + 62], [235, FLOOR_Y + 48]], growth: 0, growthSpeed: 0.22 },
+  { points: [[565, FLOOR_Y + 42], [610, FLOOR_Y + 72], [655, FLOOR_Y + 55]], growth: 0, growthSpeed: 0.18 },
+  { points: [[330, FLOOR_Y + 85], [395, FLOOR_Y + 102], [460, FLOOR_Y + 88]], growth: 0, growthSpeed: 0.25 }
 ];
 
 const oreTokens = [
@@ -588,18 +589,72 @@ function drawDensityDrums() {
   }
 }
 
+function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function updateThermalCracks(deltaTime) {
+  if (!thermalCracksActive) return;
+
+  if (hazardCooldown > 0) {
+    hazardCooldown = Math.max(0, hazardCooldown - deltaTime);
+  }
+
+  for (const crack of thermalCracks) {
+    if (crack.growth < 1) {
+      crack.growth = Math.min(1, crack.growth + crack.growthSpeed * deltaTime);
+    }
+
+    // Check if player steps on a grown thermal crack segment
+    if (hazardCooldown <= 0 && crack.growth > 0.2) {
+      for (let i = 0; i < crack.points.length - 1; i++) {
+        const [x1, y1] = crack.points[i];
+        const [x2, y2] = crack.points[i + 1];
+        const dist = pointToSegmentDist(player.x, player.y, x1, y1, x2, y2);
+        if (dist < 18) {
+          score = Math.max(0, score - 5);
+          hazardCooldown = 1.0;
+          showMessage('Burned by thermal crack! (-5 pts)');
+          break;
+        }
+      }
+    }
+  }
+}
+
 function drawThermalCracks() {
   if (!thermalCracksActive) return;
 
+  const pulse = 0.65 + Math.sin(elapsedTime * 6) * 0.35;
   ctx.save();
-  ctx.strokeStyle = 'rgba(255, 110, 40, 0.75)';
-  ctx.lineWidth = 2;
   for (const crack of thermalCracks) {
+    const pts = crack.points;
+    const totalSegs = pts.length - 1;
+    const exactProgress = crack.growth * totalSegs;
+
+    // Outer heat glow
+    ctx.strokeStyle = `rgba(255, 110, 40, ${0.45 * pulse})`;
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    crack.points.forEach(([x, y], idx) => {
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 0; i < totalSegs; i++) {
+      if (exactProgress <= i) break;
+      const segT = Math.min(1, exactProgress - i);
+      const nx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * segT;
+      const ny = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * segT;
+      ctx.lineTo(nx, ny);
+    }
+    ctx.stroke();
+
+    // Inner bright magma core
+    ctx.strokeStyle = `rgba(255, 208, 130, ${0.9 * pulse})`;
+    ctx.lineWidth = 2.5;
     ctx.stroke();
   }
   ctx.restore();
@@ -1231,6 +1286,7 @@ function update(deltaTime) {
   updateEmbers(deltaTime);
   updatePlayer(deltaTime);
   updateWindGust(deltaTime);
+  updateThermalCracks(deltaTime);
   updateOres(deltaTime);
 
   const centrifuge = interactiveObjects.find((o) => o.id === 'centrifuge');
