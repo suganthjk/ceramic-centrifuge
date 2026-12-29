@@ -24,6 +24,47 @@ const CENTRIFUGE_MODES = {
   }
 };
 
+const ORE_TYPES = {
+  KAOLIN_QUARTZ: {
+    name: 'Kaolin Quartz',
+    weight: 'lightweight',
+    shape: 'diamond',
+    primaryColor: '#d9f0ff',
+    accentColor: '#ffffff',
+    radius: 13
+  },
+  PUMICE_ASH: {
+    name: 'Pumice Ash',
+    weight: 'lightweight',
+    shape: 'pebble',
+    primaryColor: '#e6d2b5',
+    accentColor: '#9c8669',
+    radius: 13
+  },
+  IRONSTONE: {
+    name: 'Ironstone',
+    weight: 'heavyweight',
+    shape: 'octagon',
+    primaryColor: '#7a3b2e',
+    accentColor: '#c87d55',
+    radius: 16
+  },
+  COBALT_GALENA: {
+    name: 'Cobalt Galena',
+    weight: 'heavyweight',
+    shape: 'cube',
+    primaryColor: '#2b4c7e',
+    accentColor: '#6fa3ef',
+    radius: 16
+  }
+};
+
+const oreTokens = [
+  { id: 'ore-1', type: ORE_TYPES.KAOLIN_QUARTZ, x: 255, y: FLOOR_Y + 42 },
+  { id: 'ore-2', type: ORE_TYPES.PUMICE_ASH, x: 315, y: FLOOR_Y + 86 },
+  { id: 'ore-3', type: ORE_TYPES.IRONSTONE, x: 490, y: FLOOR_Y + 82 },
+  { id: 'ore-4', type: ORE_TYPES.COBALT_GALENA, x: 550, y: FLOOR_Y + 42 }
+];
 let centrifugeModeKey = 'SEPARATE';
 let drumRotationSpeed = 2.0;
 let drumRotationDir = 1; // 1 = CW, -1 = CCW
@@ -478,6 +519,85 @@ function drawDensityDrums() {
   }
 }
 
+function drawOreTokens() {
+  for (const token of oreTokens) {
+    const { type, x } = token;
+    const isLight = type.weight === 'lightweight';
+    const floatOffset = isLight ? Math.sin(elapsedTime * 3 + x * 0.05) * 3 : 0;
+    const y = token.y + floatOffset;
+    const r = type.radius;
+
+    ctx.save();
+
+    // Ground shadow (heavier ores cast a wider, darker shadow)
+    ctx.fillStyle = isLight ? 'rgba(0, 0, 0, 0.22)' : 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(x, token.y + r * 0.75, r * (isLight ? 0.7 : 0.95), 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(x, y);
+
+    if (type.shape === 'diamond') {
+      ctx.fillStyle = type.primaryColor;
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.8, 0);
+      ctx.lineTo(0, r);
+      ctx.lineTo(-r * 0.8, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = type.accentColor;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else if (type.shape === 'pebble') {
+      ctx.fillStyle = type.primaryColor;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r, r * 0.75, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Porous speckles
+      ctx.fillStyle = type.accentColor;
+      for (const [sx, sy] of [[-4, -2], [3, -3], [1, 3], [-5, 3]]) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (type.shape === 'octagon') {
+      ctx.fillStyle = type.primaryColor;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const angle = (i * Math.PI) / 4;
+        const px = Math.cos(angle) * r;
+        const py = Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = type.accentColor;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (type.shape === 'cube') {
+      ctx.fillStyle = type.primaryColor;
+      ctx.fillRect(-r * 0.75, -r * 0.75, r * 1.5, r * 1.5);
+
+      // Facet highlight
+      ctx.fillStyle = type.accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.75, -r * 0.75);
+      ctx.lineTo(r * 0.75, -r * 0.75);
+      ctx.lineTo(r * 0.35, -r * 0.25);
+      ctx.lineTo(-r * 0.35, -r * 0.25);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
+
 function drawEmbers() {
   for (const ember of embers) {
     ctx.fillStyle = `rgba(255, 180, 80, ${ember.alpha})`;
@@ -760,6 +880,7 @@ function render() {
     drawCentrifugeConnections(centrifuge);
     drawCentrifuge(centrifuge);
   }
+  drawOreTokens();
   drawPlayer();
   drawEmbers();
   drawInteractionUI();
