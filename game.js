@@ -3,26 +3,221 @@ const ctx = canvas.getContext('2d');
 
 const CANVAS_WIDTH = 800;
 const CANVAS_HEIGHT = 600;
-const BACKGROUND_COLOR = '#1e1e26';
+const BACKGROUND_COLOR = '#241915';
+const FLOOR_Y = 470;
 
 canvas.width = CANVAS_WIDTH;
 canvas.height = CANVAS_HEIGHT;
 
 let lastTime = 0;
+let elapsedTime = 0;
+
+// Subtle floating embers near the kiln chambers
+const embers = Array.from({ length: 18 }, (_, i) => ({
+  x: 160 + (i % 2 === 0 ? 0 : 480) + (Math.random() - 0.5) * 70,
+  y: 260 + Math.random() * 170,
+  radius: 1.5 + Math.random() * 2,
+  speedY: 14 + Math.random() * 20,
+  drift: (Math.random() - 0.5) * 12,
+  alpha: 0.4 + Math.random() * 0.5
+}));
+
+function updateEmbers(deltaTime) {
+  for (const ember of embers) {
+    ember.y -= ember.speedY * deltaTime;
+    ember.x += Math.sin(elapsedTime * 2 + ember.y * 0.05) * ember.drift * deltaTime;
+    if (ember.y < 210) {
+      ember.y = 430;
+    }
+  }
+}
+
+function drawWalls() {
+  // Base ceramic wall
+  const wallGrad = ctx.createLinearGradient(0, 0, 0, FLOOR_Y);
+  wallGrad.addColorStop(0, '#2e201b');
+  wallGrad.addColorStop(0.6, '#3d2a22');
+  wallGrad.addColorStop(1, '#2b1d17');
+  ctx.fillStyle = wallGrad;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, FLOOR_Y);
+
+  // Ceramic brick / tile courses
+  const brickW = 64;
+  const brickH = 32;
+  ctx.strokeStyle = 'rgba(20, 12, 9, 0.45)';
+  ctx.lineWidth = 2;
+
+  for (let row = 0; row * brickH < FLOOR_Y; row++) {
+    const y = row * brickH;
+    const offset = (row % 2) * (brickW / 2);
+    for (let x = -brickW + offset; x < CANVAS_WIDTH; x += brickW) {
+      ctx.strokeRect(x, y, brickW, brickH);
+    }
+  }
+
+  // Decorative ceramic border frieze along upper wall
+  ctx.fillStyle = '#4e3529';
+  ctx.fillRect(0, 44, CANVAS_WIDTH, 18);
+  ctx.fillStyle = '#c87d55';
+  for (let x = 16; x < CANVAS_WIDTH; x += 36) {
+    ctx.beginPath();
+    ctx.arc(x, 53, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawKilnChamber(cx, baseY, width, height, glowPulse) {
+  const left = cx - width / 2;
+  const top = baseY - height;
+  const archRadius = width / 2;
+
+  // Outer stone/ceramic arch frame
+  ctx.fillStyle = '#5c3c2e';
+  ctx.beginPath();
+  ctx.moveTo(left - 14, baseY);
+  ctx.lineTo(left - 14, top + archRadius);
+  ctx.arc(cx, top + archRadius, archRadius + 14, Math.PI, 0, false);
+  ctx.lineTo(left + width + 14, baseY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Inner kiln chamber (glowing firebrick interior)
+  const fireGrad = ctx.createRadialGradient(
+    cx,
+    baseY - height * 0.25,
+    10,
+    cx,
+    baseY - height * 0.3,
+    width * 0.85
+  );
+  fireGrad.addColorStop(0, `rgba(255, 196, 92, ${0.85 + glowPulse * 0.12})`);
+  fireGrad.addColorStop(0.45, `rgba(224, 96, 36, ${0.8 + glowPulse * 0.1})`);
+  fireGrad.addColorStop(1, '#2a120b');
+
+  ctx.fillStyle = fireGrad;
+  ctx.beginPath();
+  ctx.moveTo(left, baseY);
+  ctx.lineTo(left, top + archRadius);
+  ctx.arc(cx, top + archRadius, archRadius, Math.PI, 0, false);
+  ctx.lineTo(left + width, baseY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Kiln grate / vent bars at the bottom
+  ctx.fillStyle = '#1b110e';
+  ctx.fillRect(left + 10, baseY - 22, width - 20, 22);
+  ctx.fillStyle = '#3c251d';
+  for (let x = left + 18; x < left + width - 16; x += 14) {
+    ctx.fillRect(x, baseY - 20, 5, 18);
+  }
+}
+
+function drawFloor() {
+  // Ceramic tiled floor
+  const floorGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, CANVAS_HEIGHT);
+  floorGrad.addColorStop(0, '#4a3328');
+  floorGrad.addColorStop(1, '#231712');
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(0, FLOOR_Y, CANVAS_WIDTH, CANVAS_HEIGHT - FLOOR_Y);
+
+  // Floor trim
+  ctx.fillStyle = '#6b4938';
+  ctx.fillRect(0, FLOOR_Y, CANVAS_WIDTH, 6);
+
+  // Perspective tile lines
+  ctx.strokeStyle = 'rgba(20, 12, 9, 0.55)';
+  ctx.lineWidth = 2;
+  const centerX = CANVAS_WIDTH / 2;
+
+  for (let i = -6; i <= 6; i++) {
+    ctx.beginPath();
+    ctx.moveTo(centerX + i * 65, FLOOR_Y + 6);
+    ctx.lineTo(centerX + i * 115, CANVAS_HEIGHT);
+    ctx.stroke();
+  }
+
+  for (const y of [496, 530, 570]) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(CANVAS_WIDTH, y);
+    ctx.stroke();
+  }
+}
+
+function drawPot(x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y - h * 0.45, w * 0.5, h * 0.45, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Neck and rim
+  ctx.fillRect(x - w * 0.24, y - h, w * 0.48, h * 0.25);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.beginPath();
+  ctx.ellipse(x - w * 0.14, y - h * 0.55, w * 0.1, h * 0.22, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawKilnDecorations() {
+  // Center wooden/ceramic shelf
+  const shelfX = 300;
+  const shelfY = 230;
+  const shelfW = 200;
+
+  ctx.fillStyle = '#5c3c2e';
+  ctx.fillRect(shelfX, shelfY, shelfW, 10);
+  ctx.fillStyle = '#3c251d';
+  ctx.fillRect(shelfX + 16, shelfY + 10, 12, 16);
+  ctx.fillRect(shelfX + shelfW - 28, shelfY + 10, 12, 16);
+
+  // Decorative glazed pots on shelf
+  drawPot(338, shelfY, 28, 36, '#5f9e8f'); // Celadon green
+  drawPot(385, shelfY, 34, 46, '#3d6b99'); // Cobalt blue
+  drawPot(432, shelfY, 26, 32, '#c87d55'); // Terracotta
+  drawPot(468, shelfY, 22, 28, '#d9cbb8'); // Cream glaze
+
+  // Decorative ceramic wall plates
+  for (const [px, py, r, col] of [
+    [160, 130, 22, '#5f9e8f'],
+    [640, 130, 22, '#3d6b99']
+  ]) {
+    ctx.fillStyle = '#d9cbb8';
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(px, py, r * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawEmbers() {
+  for (const ember of embers) {
+    ctx.fillStyle = `rgba(255, 180, 80, ${ember.alpha})`;
+    ctx.beginPath();
+    ctx.arc(ember.x, ember.y, ember.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
 
 function update(deltaTime) {
-  // Update game state here
+  elapsedTime += deltaTime;
+  updateEmbers(deltaTime);
 }
 
 function render() {
   ctx.fillStyle = BACKGROUND_COLOR;
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-  ctx.fillStyle = '#e4e4ec';
-  ctx.font = '24px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('Ceramic Centrifuge', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+  const glowPulse = Math.sin(elapsedTime * 3.2) * 0.5 + 0.5;
+
+  drawWalls();
+  drawKilnChamber(160, FLOOR_Y, 130, 210, glowPulse);
+  drawKilnChamber(640, FLOOR_Y, 130, 210, glowPulse);
+  drawKilnDecorations();
+  drawFloor();
+  drawEmbers();
 }
 
 function gameLoop(timestamp) {
