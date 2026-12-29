@@ -89,6 +89,13 @@ let introBannerTimer = 4.0;
 const REQUIRED_ORES = 4;
 let tutorialStep = 'rotate'; // 'rotate' -> 'separate' -> 'collect' -> 'complete'
 let hasRotatedDrums = false;
+const windGust = {
+  active: false,
+  direction: 1, // 1 = right, -1 = left
+  strength: 95,
+  cooldownTimer: 6.0,
+  activeTimer: 0
+};
 let levelComplete = false;
 const continueButtonRect = {
   x: CANVAS_WIDTH / 2 - 105,
@@ -1056,6 +1063,55 @@ function drawInteractionUI() {
   }
 }
 
+function updateWindGust(deltaTime) {
+  if (windGust.active) {
+    windGust.activeTimer -= deltaTime;
+    if (windGust.activeTimer <= 0) {
+      windGust.active = false;
+      windGust.cooldownTimer = 7.5;
+    }
+  } else {
+    windGust.cooldownTimer -= deltaTime;
+    if (windGust.cooldownTimer <= 0) {
+      windGust.active = true;
+      windGust.activeTimer = 3.0;
+      windGust.direction = Math.random() < 0.5 ? -1 : 1;
+      showMessage(`Wind Gust! (${windGust.direction === 1 ? '→ Right' : '← Left'})`);
+    }
+  }
+}
+
+function drawWindIndicators() {
+  if (!windGust.active) return;
+
+  ctx.save();
+  // Animated wind streaks across the chamber
+  ctx.strokeStyle = 'rgba(217, 240, 255, 0.35)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const baseY = 260 + i * 48;
+    const offset = ((elapsedTime * 260 * windGust.direction) % CANVAS_WIDTH + CANVAS_WIDTH) % CANVAS_WIDTH;
+    ctx.beginPath();
+    ctx.moveTo(offset, baseY);
+    ctx.lineTo(offset + 45 * windGust.direction, baseY);
+    ctx.stroke();
+  }
+
+  // Wind direction badge at top-center
+  const arrow = windGust.direction === 1 ? '→→→' : '←←←';
+  ctx.fillStyle = 'rgba(20, 12, 9, 0.85)';
+  ctx.fillRect(CANVAS_WIDTH / 2 - 90, 52, 180, 26);
+  ctx.strokeStyle = '#d9f0ff';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(CANVAS_WIDTH / 2 - 90, 52, 180, 26);
+  ctx.fillStyle = '#d9f0ff';
+  ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`WIND GUST ${arrow}`, CANVAS_WIDTH / 2, 65);
+  ctx.restore();
+}
+
 function updateOres(deltaTime) {
   const centrifuge = interactiveObjects.find((o) => o.id === 'centrifuge');
   if (!centrifuge || !centrifuge.active) return;
@@ -1119,6 +1175,12 @@ function updateOres(deltaTime) {
         }
       }
     }
+
+    // Push lightweight ore tokens toward ledges during an active wind gust
+    if (windGust.active && token.type.weight === 'lightweight') {
+      token.x += windGust.direction * windGust.strength * deltaTime;
+      token.x = Math.max(24, Math.min(CANVAS_WIDTH - 24, token.x));
+    }
   }
 
   checkOreCollisions();
@@ -1168,6 +1230,7 @@ function update(deltaTime) {
   elapsedTime += deltaTime;
   updateEmbers(deltaTime);
   updatePlayer(deltaTime);
+  updateWindGust(deltaTime);
   updateOres(deltaTime);
 
   const centrifuge = interactiveObjects.find((o) => o.id === 'centrifuge');
@@ -1222,6 +1285,7 @@ function render() {
   drawOreTokens();
   drawPlayer();
   drawEmbers();
+  drawWindIndicators();
   drawInteractionUI();
 }
 
