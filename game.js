@@ -86,6 +86,9 @@ let collectedLightweight = 0;
 let collectedHeavyweight = 0;
 let thermalCracksActive = false; // Kept inactive in the introduction kiln chamber
 let introBannerTimer = 4.0;
+const REQUIRED_ORES = 4;
+let tutorialStep = 'rotate'; // 'rotate' -> 'separate' -> 'collect' -> 'complete'
+let hasRotatedDrums = false;
 
 const thermalCracks = [
   { points: [[110, 320], [135, 345], [125, 375]] },
@@ -206,14 +209,17 @@ window.addEventListener('keydown', (e) => {
   }
   if (!keys[key] && (key === '=' || key === '+' || key === ']')) {
     drumRotationSpeed = Math.min(MAX_DRUM_SPEED, +(drumRotationSpeed + 0.5).toFixed(1));
+    hasRotatedDrums = true;
     showMessage(`Drum Speed: ${drumRotationSpeed.toFixed(1)} rad/s`);
   }
   if (!keys[key] && (key === '-' || key === '[')) {
     drumRotationSpeed = Math.max(MIN_DRUM_SPEED, +(drumRotationSpeed - 0.5).toFixed(1));
+    hasRotatedDrums = true;
     showMessage(`Drum Speed: ${drumRotationSpeed.toFixed(1)} rad/s`);
   }
   if (!keys[key] && key === 'q') {
     drumRotationDir *= -1;
+    hasRotatedDrums = true;
     showMessage(`Drum Direction: ${drumRotationDir === 1 ? 'Clockwise' : 'Counter-CW'}`);
   }
   keys[key] = true;
@@ -236,6 +242,7 @@ canvas.addEventListener('wheel', (e) => {
     MIN_DRUM_SPEED,
     Math.min(MAX_DRUM_SPEED, +(drumRotationSpeed + delta).toFixed(1))
   );
+  hasRotatedDrums = true;
   showMessage(`Drum Speed: ${drumRotationSpeed.toFixed(1)} rad/s`);
 }, { passive: false });
 
@@ -250,6 +257,7 @@ canvas.addEventListener('click', (e) => {
   );
   if (clickedDrum) {
     drumRotationDir *= -1;
+    hasRotatedDrums = true;
     showMessage(`Drum Direction: ${drumRotationDir === 1 ? 'Clockwise' : 'Counter-CW'}`);
     return;
   }
@@ -962,6 +970,30 @@ function drawInteractionUI() {
     ctx.textBaseline = 'middle';
     ctx.fillText('Introduction Kiln Chamber', CANVAS_WIDTH / 2, 114);
   }
+
+  // Bottom-center guided tutorial prompt
+  const totalCollectedNow = collectedLightweight + collectedHeavyweight;
+  let tutorialText = '';
+  if (tutorialStep === 'rotate') {
+    tutorialText = 'Step 1: Rotate density drums — press [-/+], Scroll, or [Q] / Click drum';
+  } else if (tutorialStep === 'separate') {
+    tutorialText = 'Step 2: Start Centrifuge ([E] / Click) in Separate mode [M]';
+  } else if (tutorialStep === 'collect') {
+    tutorialText = `Step 3: Collect required ores (${Math.min(totalCollectedNow, REQUIRED_ORES)}/${REQUIRED_ORES}) in LIGHT & HEAVY rings`;
+  } else {
+    tutorialText = 'Chamber Complete! All required ores collected.';
+  }
+
+  ctx.fillStyle = 'rgba(20, 12, 9, 0.84)';
+  ctx.fillRect(CANVAS_WIDTH / 2 - 260, CANVAS_HEIGHT - 38, 520, 26);
+  ctx.strokeStyle = tutorialStep === 'complete' ? '#5f9e8f' : '#c87d55';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(CANVAS_WIDTH / 2 - 260, CANVAS_HEIGHT - 38, 520, 26);
+  ctx.fillStyle = tutorialStep === 'complete' ? '#9be0ce' : '#e4e4ec';
+  ctx.font = '12px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(tutorialText, CANVAS_WIDTH / 2, CANVAS_HEIGHT - 25);
 }
 
 function updateOres(deltaTime) {
@@ -1091,6 +1123,17 @@ function update(deltaTime) {
   }
   if (introBannerTimer > 0) {
     introBannerTimer = Math.max(0, introBannerTimer - deltaTime);
+  }
+
+  // Advance guided tutorial steps
+  const totalCollectedNow = collectedLightweight + collectedHeavyweight;
+  if (tutorialStep === 'rotate' && hasRotatedDrums) {
+    tutorialStep = 'separate';
+  } else if (tutorialStep === 'separate' && centrifuge && centrifuge.active && centrifugeModeKey === 'SEPARATE') {
+    tutorialStep = 'collect';
+  } else if (tutorialStep === 'collect' && totalCollectedNow >= REQUIRED_ORES) {
+    tutorialStep = 'complete';
+    showMessage('All required ores collected!');
   }
 }
 
