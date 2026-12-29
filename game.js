@@ -98,6 +98,7 @@ const windGust = {
   activeTimer: 0
 };
 let levelComplete = false;
+let level2HazardTimer = 45.0;
 const advancedCentrifugeNodes = [
   { id: 'centrifuge-left', x: 245, y: FLOOR_Y + 25, rotation: 0, drumIndices: [0, 1] },
   { id: 'centrifuge-right', x: 555, y: FLOOR_Y + 25, rotation: 0, drumIndices: [2, 3] }
@@ -1092,6 +1093,8 @@ function drawInteractionUI() {
     tutorialText = 'Step 2: Start Centrifuge ([E] / Click) in Separate mode [M]';
   } else if (tutorialStep === 'collect') {
     tutorialText = `Step 3: Collect required ores (${Math.min(totalCollectedNow, REQUIRED_ORES)}/${REQUIRED_ORES}) in LIGHT & HEAVY rings`;
+  } else if (level >= 2 && !levelComplete) {
+    tutorialText = `Level 2: Reposition & separate ores (${Math.min(totalCollectedNow, REQUIRED_ORES)}/${REQUIRED_ORES}) | Hazard Limit: ${Math.ceil(level2HazardTimer)}s`;
   } else {
     tutorialText = 'Chamber Complete! All required ores collected.';
   }
@@ -1350,6 +1353,19 @@ function update(deltaTime) {
     tutorialStep = 'complete';
     levelComplete = true;
     showMessage('All required ores collected!');
+  } else if (level >= 2 && !levelComplete) {
+    level2HazardTimer = Math.max(0, level2HazardTimer - deltaTime);
+    if (totalCollectedNow >= REQUIRED_ORES) {
+      levelComplete = true;
+      showMessage('Level 2 Complete! Hazards contained.');
+    } else if (level2HazardTimer <= 0) {
+      // Reset Level 2 timer & cracks if overwhelmed
+      level2HazardTimer = 45.0;
+      collectedLightweight = 0;
+      collectedHeavyweight = 0;
+      for (const crack of thermalCracks) crack.growth = 0;
+      showMessage('Hazards overwhelmed the stage! Retrying Level 2.');
+    }
   }
 }
 
