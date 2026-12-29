@@ -80,7 +80,7 @@ const collectorRings = [
   }
 ];
 
-let collectedScore = 0;
+let score = 0;
 let collectedLightweight = 0;
 let collectedHeavyweight = 0;
 
@@ -906,7 +906,7 @@ function drawInteractionUI() {
   ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`Collected Ores: ${collectedScore}`, CANVAS_WIDTH - 104, 28);
+  ctx.fillText(`Score: ${score}`, CANVAS_WIDTH - 104, 28);
   ctx.fillStyle = '#e4e4ec';
   ctx.font = '11px system-ui, -apple-system, sans-serif';
   ctx.fillText(`Light: ${collectedLightweight}  |  Heavy: ${collectedHeavyweight}`, CANVAS_WIDTH - 104, 48);
@@ -942,15 +942,21 @@ function updateOres(deltaTime) {
         const dist = Math.hypot(dx, dy);
         const speed = token.type.weight === 'lightweight' ? 160 : 120;
 
-        if (dist <= targetRing.radius * 0.6) {
-          if (token.type.weight === targetRing.targetWeight) {
-            collectedScore += 1;
+        const hitRing = collectorRings.find(
+          (r) => Math.hypot(r.x - token.x, r.y - token.y) <= r.radius * 0.6
+        );
+        if (hitRing) {
+          if (token.type.weight === hitRing.targetWeight) {
+            score += 10;
             if (token.type.weight === 'lightweight') {
               collectedLightweight += 1;
             } else {
               collectedHeavyweight += 1;
             }
-            showMessage(`Collected ${token.type.name}! (+1)`);
+            showMessage(`Collected ${token.type.name}! (+10 pts)`);
+          } else {
+            score = Math.max(0, score - 5);
+            showMessage(`Wrong ring for ${token.type.name}! (-5 pts)`);
           }
           // Reset ore token back to drum orbit
           token.state = 'orbiting';
