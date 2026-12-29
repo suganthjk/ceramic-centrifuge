@@ -98,6 +98,10 @@ const windGust = {
   activeTimer: 0
 };
 let levelComplete = false;
+const advancedCentrifugeNodes = [
+  { id: 'centrifuge-left', x: 245, y: FLOOR_Y + 25, rotation: 0, drumIndices: [0, 1] },
+  { id: 'centrifuge-right', x: 555, y: FLOOR_Y + 25, rotation: 0, drumIndices: [2, 3] }
+];
 const continueButtonRect = {
   x: CANVAS_WIDTH / 2 - 105,
   y: CANVAS_HEIGHT / 2 + 26,
@@ -274,7 +278,8 @@ canvas.addEventListener('click', (e) => {
       collectedLightweight = 0;
       collectedHeavyweight = 0;
       thermalCracksActive = true;
-      showMessage('Welcome to Level 2! Watch out for thermal cracks.');
+      windGust.strength = 135;
+      showMessage('Level 2: Advanced Centrifuge & Thermal Cracks!');
     }
     return;
   }
@@ -921,6 +926,29 @@ function drawCentrifugeConnections(centrifuge) {
 
     ctx.restore();
   }
+
+  // Level 2+: Connect advanced centrifuge nodes to their assigned density drums
+  if (level >= 2) {
+    for (const node of advancedCentrifugeNodes) {
+      for (const idx of node.drumIndices) {
+        const drum = densityDrums[idx];
+        if (!drum) continue;
+        ctx.save();
+        ctx.strokeStyle = isRunning ? mode.flowColor : 'rgba(217, 203, 184, 0.22)';
+        ctx.lineWidth = 2;
+        if (isRunning) {
+          ctx.setLineDash([8, 8]);
+          ctx.lineDashOffset = -elapsedTime * (centrifugeModeKey === 'BLEND' ? 85 : 50);
+        }
+        ctx.beginPath();
+        ctx.moveTo(node.x, node.y);
+        ctx.lineTo(drum.x, drum.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+  }
 }
 
 function drawCentrifuge(obj) {
@@ -1176,7 +1204,8 @@ function updateOres(deltaTime) {
     if (!drum) continue;
 
     if (token.state === 'orbiting') {
-      const weightFactor = token.type.weight === 'lightweight' ? 1.25 : 0.75;
+      const speedMultiplier = level >= 2 ? 1.35 : 1.0;
+      const weightFactor = (token.type.weight === 'lightweight' ? 1.25 : 0.75) * speedMultiplier;
       token.orbitAngle += drumRotationSpeed * drumRotationDir * weightFactor * deltaTime;
       token.x = drum.x + Math.cos(token.orbitAngle) * token.orbitRadius;
       token.y = drum.y + Math.sin(token.orbitAngle) * token.orbitRadius;
@@ -1293,6 +1322,11 @@ function update(deltaTime) {
   const mode = CENTRIFUGE_MODES[centrifugeModeKey];
   if (centrifuge && centrifuge.active) {
     centrifuge.rotation += mode.spinSpeed * deltaTime;
+    if (level >= 2) {
+      for (const node of advancedCentrifugeNodes) {
+        node.rotation += mode.spinSpeed * 1.15 * deltaTime;
+      }
+    }
   }
   for (const drum of densityDrums) {
     drum.rotation += drumRotationSpeed * drumRotationDir * deltaTime;
@@ -1337,6 +1371,11 @@ function render() {
   if (centrifuge) {
     drawCentrifugeConnections(centrifuge);
     drawCentrifuge(centrifuge);
+    if (level >= 2) {
+      for (const node of advancedCentrifugeNodes) {
+        drawCentrifuge({ ...node, active: centrifuge.active });
+      }
+    }
   }
   drawOreTokens();
   drawPlayer();
