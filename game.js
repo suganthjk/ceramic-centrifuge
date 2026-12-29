@@ -81,6 +81,7 @@ const collectorRings = [
 ];
 
 let score = 0;
+let level = 1;
 let collectedLightweight = 0;
 let collectedHeavyweight = 0;
 
@@ -881,35 +882,49 @@ function drawInteractionUI() {
     ctx.fillText(interactionMessage, CANVAS_WIDTH / 2, 30);
   }
 
-  // Centrifuge mode & drum rotation speed indicator
+  // Top-left HUD: Level, Centrifuge mode, centrifuge rotation speed & drum speed
   const mode = CENTRIFUGE_MODES[centrifugeModeKey];
-  ctx.fillStyle = 'rgba(20, 12, 9, 0.78)';
-  ctx.fillRect(14, 14, 240, 48);
+  const centrifuge = interactiveObjects.find((o) => o.id === 'centrifuge');
+  const centrifugeSpeed = centrifuge && centrifuge.active ? mode.spinSpeed : 0;
+
+  ctx.fillStyle = 'rgba(20, 12, 9, 0.82)';
+  ctx.fillRect(14, 14, 265, 68);
   ctx.strokeStyle = mode.flowColor;
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(14, 14, 240, 48);
-  ctx.fillStyle = '#e4e4ec';
-  ctx.font = '12px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(`Mode: ${mode.name}  [M] Switch`, 24, 28);
-  const dirLabel = drumRotationDir === 1 ? 'CW' : 'CCW';
-  ctx.fillText(`Drum: ${drumRotationSpeed.toFixed(1)} rad/s (${dirLabel}) [-/+] [Q]`, 24, 48);
+  ctx.strokeRect(14, 14, 265, 68);
 
-  // Collected ores score badge (top-right)
-  ctx.fillStyle = 'rgba(20, 12, 9, 0.78)';
-  ctx.fillRect(CANVAS_WIDTH - 194, 14, 180, 48);
-  ctx.strokeStyle = '#d9cbb8';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(CANVAS_WIDTH - 194, 14, 180, 48);
   ctx.fillStyle = '#ffd082';
   ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`Level ${level}  |  Mode: ${mode.name} [M]`, 24, 28);
+
+  ctx.fillStyle = '#e4e4ec';
+  ctx.font = '12px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`Centrifuge Speed: ${centrifugeSpeed.toFixed(1)} rad/s`, 24, 48);
+
+  const dirLabel = drumRotationDir === 1 ? 'CW' : 'CCW';
+  ctx.fillText(`Drum Speed: ${drumRotationSpeed.toFixed(1)} rad/s (${dirLabel}) [-/+] [Q]`, 24, 68);
+
+  // Top-right HUD: Player Score & Collected Ore Count
+  const totalCollected = collectedLightweight + collectedHeavyweight;
+  ctx.fillStyle = 'rgba(20, 12, 9, 0.82)';
+  ctx.fillRect(CANVAS_WIDTH - 204, 14, 190, 68);
+  ctx.strokeStyle = '#d9cbb8';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(CANVAS_WIDTH - 204, 14, 190, 68);
+
+  ctx.fillStyle = '#ffd082';
+  ctx.font = 'bold 13px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`Score: ${score}`, CANVAS_WIDTH - 104, 28);
+  ctx.fillText(`Score: ${score}`, CANVAS_WIDTH - 109, 28);
+
   ctx.fillStyle = '#e4e4ec';
+  ctx.font = '12px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`Collected Ores: ${totalCollected}`, CANVAS_WIDTH - 109, 48);
   ctx.font = '11px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`Light: ${collectedLightweight}  |  Heavy: ${collectedHeavyweight}`, CANVAS_WIDTH - 104, 48);
+  ctx.fillText(`Light: ${collectedLightweight}  |  Heavy: ${collectedHeavyweight}`, CANVAS_WIDTH - 109, 68);
 }
 
 function updateOres(deltaTime) {
@@ -953,7 +968,13 @@ function updateOres(deltaTime) {
             } else {
               collectedHeavyweight += 1;
             }
-            showMessage(`Collected ${token.type.name}! (+10 pts)`);
+            const newLevel = Math.floor((collectedLightweight + collectedHeavyweight) / 5) + 1;
+            if (newLevel > level) {
+              level = newLevel;
+              showMessage(`Level Up! Reached Level ${level}`);
+            } else {
+              showMessage(`Collected ${token.type.name}! (+10 pts)`);
+            }
           } else {
             score = Math.max(0, score - 5);
             showMessage(`Wrong ring for ${token.type.name}! (-5 pts)`);
