@@ -59,11 +59,34 @@ const ORE_TYPES = {
   }
 };
 
+const collectorRings = [
+  {
+    id: 'collector-light',
+    label: 'LIGHT',
+    targetWeight: 'lightweight',
+    x: 95,
+    y: FLOOR_Y + 78,
+    radius: 30,
+    color: '#5f9e8f'
+  },
+  {
+    id: 'collector-heavy',
+    label: 'HEAVY',
+    targetWeight: 'heavyweight',
+    x: CANVAS_WIDTH - 95,
+    y: FLOOR_Y + 78,
+    radius: 30,
+    color: '#c87d55'
+  }
+];
+
+let collectedScore = 0;
+
 const oreTokens = [
-  { id: 'ore-1', type: ORE_TYPES.KAOLIN_QUARTZ, x: 255, y: FLOOR_Y + 42, drumIndex: 0, orbitAngle: 0, orbitRadius: 36 },
-  { id: 'ore-2', type: ORE_TYPES.PUMICE_ASH, x: 315, y: FLOOR_Y + 86, drumIndex: 1, orbitAngle: 1.5, orbitRadius: 38 },
-  { id: 'ore-3', type: ORE_TYPES.IRONSTONE, x: 490, y: FLOOR_Y + 82, drumIndex: 2, orbitAngle: 3.1, orbitRadius: 34 },
-  { id: 'ore-4', type: ORE_TYPES.COBALT_GALENA, x: 550, y: FLOOR_Y + 42, drumIndex: 3, orbitAngle: 4.7, orbitRadius: 36 }
+  { id: 'ore-1', type: ORE_TYPES.KAOLIN_QUARTZ, x: 255, y: FLOOR_Y + 42, drumIndex: 0, orbitAngle: 0, orbitRadius: 36, state: 'orbiting', orbitTimer: 0 },
+  { id: 'ore-2', type: ORE_TYPES.PUMICE_ASH, x: 315, y: FLOOR_Y + 86, drumIndex: 1, orbitAngle: 1.5, orbitRadius: 38, state: 'orbiting', orbitTimer: 0.4 },
+  { id: 'ore-3', type: ORE_TYPES.IRONSTONE, x: 490, y: FLOOR_Y + 82, drumIndex: 2, orbitAngle: 3.1, orbitRadius: 34, state: 'orbiting', orbitTimer: 0.8 },
+  { id: 'ore-4', type: ORE_TYPES.COBALT_GALENA, x: 550, y: FLOOR_Y + 42, drumIndex: 3, orbitAngle: 4.7, orbitRadius: 36, state: 'orbiting', orbitTimer: 1.2 }
 ];
 let centrifugeModeKey = 'SEPARATE';
 let drumRotationSpeed = 2.0;
@@ -519,6 +542,35 @@ function drawDensityDrums() {
   }
 }
 
+function drawCollectorRings() {
+  for (const ring of collectorRings) {
+    ctx.save();
+    ctx.translate(ring.x, ring.y);
+
+    // Outer collector ring
+    ctx.strokeStyle = ring.color;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, ring.radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner collection basin
+    ctx.fillStyle = 'rgba(20, 12, 9, 0.55)';
+    ctx.beginPath();
+    ctx.arc(0, 0, ring.radius - 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = ring.color;
+    ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ring.label, 0, 0);
+
+    ctx.restore();
+  }
+}
+
 function drawOreTokens() {
   for (const token of oreTokens) {
     const { type, x } = token;
@@ -841,6 +893,18 @@ function drawInteractionUI() {
   ctx.fillText(`Mode: ${mode.name}  [M] Switch`, 24, 28);
   const dirLabel = drumRotationDir === 1 ? 'CW' : 'CCW';
   ctx.fillText(`Drum: ${drumRotationSpeed.toFixed(1)} rad/s (${dirLabel}) [-/+] [Q]`, 24, 48);
+
+  // Collected ores score badge (top-right)
+  ctx.fillStyle = 'rgba(20, 12, 9, 0.78)';
+  ctx.fillRect(CANVAS_WIDTH - 164, 14, 150, 28);
+  ctx.strokeStyle = '#d9cbb8';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(CANVAS_WIDTH - 164, 14, 150, 28);
+  ctx.fillStyle = '#ffd082';
+  ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`Collected Ores: ${collectedScore}`, CANVAS_WIDTH - 89, 28);
 }
 
 function updateOres(deltaTime) {
@@ -851,10 +915,44 @@ function updateOres(deltaTime) {
     const drum = densityDrums[token.drumIndex];
     if (!drum) continue;
 
-    const weightFactor = token.type.weight === 'lightweight' ? 1.25 : 0.75;
-    token.orbitAngle += drumRotationSpeed * drumRotationDir * weightFactor * deltaTime;
-    token.x = drum.x + Math.cos(token.orbitAngle) * token.orbitRadius;
-    token.y = drum.y + Math.sin(token.orbitAngle) * token.orbitRadius;
+    if (token.state === 'orbiting') {
+      const weightFactor = token.type.weight === 'lightweight' ? 1.25 : 0.75;
+      token.orbitAngle += drumRotationSpeed * drumRotationDir * weightFactor * deltaTime;
+      token.x = drum.x + Math.cos(token.orbitAngle) * token.orbitRadius;
+      token.y = drum.y + Math.sin(token.orbitAngle) * token.orbitRadius;
+
+      if (centrifugeModeKey === 'SEPARATE' && drumRotationSpeed > 0) {
+        token.orbitTimer += deltaTime;
+        if (token.orbitTimer >= 2.0) {
+          token.state = 'separating';
+        }
+      }
+    } else if (token.state === 'separating') {
+      const targetRing = collectorRings.find(
+        (r) => r.targetWeight === token.type.weight
+      );
+      if (targetRing) {
+        const dx = targetRing.x - token.x;
+        const dy = targetRing.y - token.y;
+        const dist = Math.hypot(dx, dy);
+        const speed = token.type.weight === 'lightweight' ? 160 : 120;
+
+        if (dist <= targetRing.radius * 0.6) {
+          if (token.type.weight === targetRing.targetWeight) {
+            collectedScore += 1;
+            showMessage(`Collected ${token.type.name}! (+1)`);
+          }
+          // Reset ore token back to drum orbit
+          token.state = 'orbiting';
+          token.orbitTimer = 0;
+          token.x = drum.x + Math.cos(token.orbitAngle) * token.orbitRadius;
+          token.y = drum.y + Math.sin(token.orbitAngle) * token.orbitRadius;
+        } else {
+          token.x += (dx / dist) * speed * deltaTime;
+          token.y += (dy / dist) * speed * deltaTime;
+        }
+      }
+    }
   }
 
   checkOreCollisions();
@@ -934,6 +1032,7 @@ function render() {
   drawDensityDrums();
   drawKilnDecorations();
   drawFloor();
+  drawCollectorRings();
   if (centrifuge) {
     drawCentrifugeConnections(centrifuge);
     drawCentrifuge(centrifuge);
