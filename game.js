@@ -25,6 +25,10 @@ const CENTRIFUGE_MODES = {
 };
 
 let centrifugeModeKey = 'SEPARATE';
+let drumRotationSpeed = 2.0;
+let drumRotationDir = 1; // 1 = CW, -1 = CCW
+const MIN_DRUM_SPEED = 0;
+const MAX_DRUM_SPEED = 10;
 let lastTime = 0;
 let elapsedTime = 0;
 
@@ -125,6 +129,18 @@ window.addEventListener('keydown', (e) => {
     centrifugeModeKey = centrifugeModeKey === 'SEPARATE' ? 'BLEND' : 'SEPARATE';
     showMessage(`Centrifuge Mode: ${CENTRIFUGE_MODES[centrifugeModeKey].name}`);
   }
+  if (!keys[key] && (key === '=' || key === '+' || key === ']')) {
+    drumRotationSpeed = Math.min(MAX_DRUM_SPEED, +(drumRotationSpeed + 0.5).toFixed(1));
+    showMessage(`Drum Speed: ${drumRotationSpeed.toFixed(1)} rad/s`);
+  }
+  if (!keys[key] && (key === '-' || key === '[')) {
+    drumRotationSpeed = Math.max(MIN_DRUM_SPEED, +(drumRotationSpeed - 0.5).toFixed(1));
+    showMessage(`Drum Speed: ${drumRotationSpeed.toFixed(1)} rad/s`);
+  }
+  if (!keys[key] && key === 'q') {
+    drumRotationDir *= -1;
+    showMessage(`Drum Direction: ${drumRotationDir === 1 ? 'Clockwise' : 'Counter-CW'}`);
+  }
   keys[key] = true;
 });
 
@@ -138,10 +154,30 @@ canvas.addEventListener('mousemove', (e) => {
   mouse.y = pos.y;
 });
 
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const delta = e.deltaY < 0 ? 0.5 : -0.5;
+  drumRotationSpeed = Math.max(
+    MIN_DRUM_SPEED,
+    Math.min(MAX_DRUM_SPEED, +(drumRotationSpeed + delta).toFixed(1))
+  );
+  showMessage(`Drum Speed: ${drumRotationSpeed.toFixed(1)} rad/s`);
+}, { passive: false });
+
 canvas.addEventListener('click', (e) => {
   const pos = getCanvasCoords(e);
   mouse.x = pos.x;
   mouse.y = pos.y;
+
+  // Clicking directly on a density drum reverses drum rotation direction
+  const clickedDrum = densityDrums.find(
+    (d) => Math.hypot(pos.x - d.x, pos.y - d.y) <= d.radius
+  );
+  if (clickedDrum) {
+    drumRotationDir *= -1;
+    showMessage(`Drum Direction: ${drumRotationDir === 1 ? 'Clockwise' : 'Counter-CW'}`);
+    return;
+  }
 
   const clickedObj = getHoveredInteractable();
   if (clickedObj) {
@@ -671,18 +707,20 @@ function drawInteractionUI() {
     ctx.fillText(interactionMessage, CANVAS_WIDTH / 2, 30);
   }
 
-  // Centrifuge mode indicator
+  // Centrifuge mode & drum rotation speed indicator
   const mode = CENTRIFUGE_MODES[centrifugeModeKey];
   ctx.fillStyle = 'rgba(20, 12, 9, 0.78)';
-  ctx.fillRect(14, 14, 190, 28);
+  ctx.fillRect(14, 14, 240, 48);
   ctx.strokeStyle = mode.flowColor;
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(14, 14, 190, 28);
+  ctx.strokeRect(14, 14, 240, 48);
   ctx.fillStyle = '#e4e4ec';
   ctx.font = '12px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(`Mode: ${mode.name}  [M] Switch`, 24, 28);
+  const dirLabel = drumRotationDir === 1 ? 'CW' : 'CCW';
+  ctx.fillText(`Drum: ${drumRotationSpeed.toFixed(1)} rad/s (${dirLabel}) [-/+] [Q]`, 24, 48);
 }
 
 function update(deltaTime) {
@@ -694,9 +732,9 @@ function update(deltaTime) {
   const mode = CENTRIFUGE_MODES[centrifugeModeKey];
   if (centrifuge && centrifuge.active) {
     centrifuge.rotation += mode.spinSpeed * deltaTime;
-    for (const drum of densityDrums) {
-      drum.rotation += (centrifugeModeKey === 'BLEND' ? 3.2 : 1.4) * deltaTime;
-    }
+  }
+  for (const drum of densityDrums) {
+    drum.rotation += drumRotationSpeed * drumRotationDir * deltaTime;
   }
   if (interactionMessageTimer > 0) {
     interactionMessageTimer = Math.max(0, interactionMessageTimer - deltaTime);
