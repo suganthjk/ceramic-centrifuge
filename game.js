@@ -9,6 +9,22 @@ const FLOOR_Y = 470;
 canvas.width = CANVAS_WIDTH;
 canvas.height = CANVAS_HEIGHT;
 
+const CENTRIFUGE_MODES = {
+  SEPARATE: {
+    name: 'Separate',
+    spinSpeed: 3.5,
+    flowColor: '#5f9e8f',
+    glowColor: 'rgba(95, 158, 143, 0.7)'
+  },
+  BLEND: {
+    name: 'Blend',
+    spinSpeed: 8.5,
+    flowColor: '#e89048',
+    glowColor: 'rgba(232, 144, 72, 0.75)'
+  }
+};
+
+let centrifugeModeKey = 'SEPARATE';
 let lastTime = 0;
 let elapsedTime = 0;
 
@@ -104,6 +120,10 @@ window.addEventListener('keydown', (e) => {
     if (target) {
       target.onInteract(target);
     }
+  }
+  if (!keys[key] && key === 'm') {
+    centrifugeModeKey = centrifugeModeKey === 'SEPARATE' ? 'BLEND' : 'SEPARATE';
+    showMessage(`Centrifuge Mode: ${CENTRIFUGE_MODES[centrifugeModeKey].name}`);
   }
   keys[key] = true;
 });
@@ -528,17 +548,76 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawCentrifugeConnections(centrifuge) {
+  const mode = CENTRIFUGE_MODES[centrifugeModeKey];
+  const isRunning = centrifuge && centrifuge.active;
+
+  for (const drum of densityDrums) {
+    ctx.save();
+
+    // Base ceramic conduit pipe connecting centrifuge to each drum node
+    ctx.strokeStyle = '#4e3529';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(centrifuge.x, centrifuge.y);
+    ctx.quadraticCurveTo(
+      (centrifuge.x + drum.x) / 2,
+      FLOOR_Y + 42,
+      drum.x,
+      drum.y
+    );
+    ctx.stroke();
+
+    // Inner glaze/energy flow line
+    ctx.strokeStyle = isRunning ? mode.flowColor : 'rgba(217, 203, 184, 0.22)';
+    ctx.lineWidth = 2.5;
+    if (isRunning) {
+      ctx.setLineDash([10, 10]);
+      ctx.lineDashOffset = -elapsedTime * (centrifugeModeKey === 'BLEND' ? 75 : 40);
+    }
+    ctx.beginPath();
+    ctx.moveTo(centrifuge.x, centrifuge.y);
+    ctx.quadraticCurveTo(
+      (centrifuge.x + drum.x) / 2,
+      FLOOR_Y + 42,
+      drum.x,
+      drum.y
+    );
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Node connector ring on the drum
+    ctx.fillStyle = isRunning ? mode.flowColor : '#8c6b58';
+    ctx.beginPath();
+    ctx.arc(drum.x, drum.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
 function drawCentrifuge(obj) {
+  const mode = CENTRIFUGE_MODES[centrifugeModeKey];
   ctx.save();
   ctx.translate(obj.x, obj.y);
 
   // Pedestal base
   ctx.fillStyle = '#5c3c2e';
-  ctx.fillRect(-20, 4, 40, 14);
+  ctx.fillRect(-22, 4, 44, 16);
+
+  // Active mode glow ring
+  if (obj.active) {
+    ctx.strokeStyle = mode.glowColor;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 30, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   // Spinning ceramic wheel
   ctx.rotate(obj.rotation);
-  ctx.fillStyle = obj.active ? '#c87d55' : '#8c6b58';
+  ctx.fillStyle = obj.active ? mode.flowColor : '#8c6b58';
   ctx.beginPath();
   ctx.arc(0, 0, 26, 0, Math.PI * 2);
   ctx.fill();
@@ -591,6 +670,19 @@ function drawInteractionUI() {
     ctx.textBaseline = 'middle';
     ctx.fillText(interactionMessage, CANVAS_WIDTH / 2, 30);
   }
+
+  // Centrifuge mode indicator
+  const mode = CENTRIFUGE_MODES[centrifugeModeKey];
+  ctx.fillStyle = 'rgba(20, 12, 9, 0.78)';
+  ctx.fillRect(14, 14, 190, 28);
+  ctx.strokeStyle = mode.flowColor;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(14, 14, 190, 28);
+  ctx.fillStyle = '#e4e4ec';
+  ctx.font = '12px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`Mode: ${mode.name}  [M] Switch`, 24, 28);
 }
 
 function update(deltaTime) {
@@ -599,8 +691,12 @@ function update(deltaTime) {
   updatePlayer(deltaTime);
 
   const centrifuge = interactiveObjects.find((o) => o.id === 'centrifuge');
+  const mode = CENTRIFUGE_MODES[centrifugeModeKey];
   if (centrifuge && centrifuge.active) {
-    centrifuge.rotation += 5 * deltaTime;
+    centrifuge.rotation += mode.spinSpeed * deltaTime;
+    for (const drum of densityDrums) {
+      drum.rotation += (centrifugeModeKey === 'BLEND' ? 3.2 : 1.4) * deltaTime;
+    }
   }
   if (interactionMessageTimer > 0) {
     interactionMessageTimer = Math.max(0, interactionMessageTimer - deltaTime);
@@ -622,7 +718,10 @@ function render() {
   drawDensityDrums();
   drawKilnDecorations();
   drawFloor();
-  if (centrifuge) drawCentrifuge(centrifuge);
+  if (centrifuge) {
+    drawCentrifugeConnections(centrifuge);
+    drawCentrifuge(centrifuge);
+  }
   drawPlayer();
   drawEmbers();
   drawInteractionUI();
