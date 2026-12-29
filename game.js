@@ -81,6 +81,8 @@ const collectorRings = [
 ];
 
 let collectedScore = 0;
+let collectedLightweight = 0;
+let collectedHeavyweight = 0;
 
 const oreTokens = [
   { id: 'ore-1', type: ORE_TYPES.KAOLIN_QUARTZ, x: 255, y: FLOOR_Y + 42, drumIndex: 0, orbitAngle: 0, orbitRadius: 36, state: 'orbiting', orbitTimer: 0 },
@@ -896,15 +898,18 @@ function drawInteractionUI() {
 
   // Collected ores score badge (top-right)
   ctx.fillStyle = 'rgba(20, 12, 9, 0.78)';
-  ctx.fillRect(CANVAS_WIDTH - 164, 14, 150, 28);
+  ctx.fillRect(CANVAS_WIDTH - 194, 14, 180, 48);
   ctx.strokeStyle = '#d9cbb8';
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(CANVAS_WIDTH - 164, 14, 150, 28);
+  ctx.strokeRect(CANVAS_WIDTH - 194, 14, 180, 48);
   ctx.fillStyle = '#ffd082';
   ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`Collected Ores: ${collectedScore}`, CANVAS_WIDTH - 89, 28);
+  ctx.fillText(`Collected Ores: ${collectedScore}`, CANVAS_WIDTH - 104, 28);
+  ctx.fillStyle = '#e4e4ec';
+  ctx.font = '11px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`Light: ${collectedLightweight}  |  Heavy: ${collectedHeavyweight}`, CANVAS_WIDTH - 104, 48);
 }
 
 function updateOres(deltaTime) {
@@ -940,6 +945,11 @@ function updateOres(deltaTime) {
         if (dist <= targetRing.radius * 0.6) {
           if (token.type.weight === targetRing.targetWeight) {
             collectedScore += 1;
+            if (token.type.weight === 'lightweight') {
+              collectedLightweight += 1;
+            } else {
+              collectedHeavyweight += 1;
+            }
             showMessage(`Collected ${token.type.name}! (+1)`);
           }
           // Reset ore token back to drum orbit
