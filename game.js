@@ -12,6 +12,30 @@ canvas.height = CANVAS_HEIGHT;
 let lastTime = 0;
 let elapsedTime = 0;
 
+const keys = {};
+window.addEventListener('keydown', (e) => {
+  keys[e.key.toLowerCase()] = true;
+});
+window.addEventListener('keyup', (e) => {
+  keys[e.key.toLowerCase()] = false;
+});
+
+const player = {
+  x: CANVAS_WIDTH / 2,
+  y: FLOOR_Y + 55,
+  width: 36,
+  height: 54,
+  speed: 220,
+  facing: 1,
+  isMoving: false,
+  bounds: {
+    minX: 28,
+    maxX: CANVAS_WIDTH - 28,
+    minY: FLOOR_Y + 24,
+    maxY: CANVAS_HEIGHT - 16
+  }
+};
+
 // Subtle floating embers near the kiln chambers
 const embers = Array.from({ length: 18 }, (_, i) => ({
   x: 160 + (i % 2 === 0 ? 0 : 480) + (Math.random() - 0.5) * 70,
@@ -201,9 +225,93 @@ function drawEmbers() {
   }
 }
 
+function updatePlayer(deltaTime) {
+  let moveX = 0;
+  let moveY = 0;
+
+  if (keys['arrowleft'] || keys['a']) moveX -= 1;
+  if (keys['arrowright'] || keys['d']) moveX += 1;
+  if (keys['arrowup'] || keys['w']) moveY -= 1;
+  if (keys['arrowdown'] || keys['s']) moveY += 1;
+
+  player.isMoving = moveX !== 0 || moveY !== 0;
+
+  if (moveX !== 0 && moveY !== 0) {
+    const invSqrt2 = 1 / Math.SQRT2;
+    moveX *= invSqrt2;
+    moveY *= invSqrt2;
+  }
+
+  if (moveX !== 0) {
+    player.facing = moveX > 0 ? 1 : -1;
+  }
+
+  player.x += moveX * player.speed * deltaTime;
+  player.y += moveY * player.speed * deltaTime;
+
+  // Clamp player position within movement boundaries
+  player.x = Math.max(player.bounds.minX, Math.min(player.bounds.maxX, player.x));
+  player.y = Math.max(player.bounds.minY, Math.min(player.bounds.maxY, player.y));
+}
+
+function drawPlayer() {
+  const bob = player.isMoving ? Math.abs(Math.sin(elapsedTime * 12)) * 4 : 0;
+  const px = player.x;
+  const py = player.y - bob;
+
+  ctx.save();
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(player.x, player.y + 2, 16, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Boots
+  ctx.fillStyle = '#2b1d17';
+  ctx.fillRect(px - 10, py - 10, 7, 10);
+  ctx.fillRect(px + 3, py - 10, 7, 10);
+
+  // Tunic / Body
+  ctx.fillStyle = '#3d6b99';
+  ctx.fillRect(px - 12, py - 34, 24, 25);
+
+  // Potter's clay-stained apron
+  ctx.fillStyle = '#d9cbb8';
+  ctx.fillRect(px - 9, py - 30, 18, 22);
+  ctx.fillStyle = 'rgba(180, 110, 75, 0.45)';
+  ctx.beginPath();
+  ctx.arc(px + 2, py - 16, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle = '#f0c4a0';
+  ctx.beginPath();
+  ctx.arc(px, py - 42, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Potter's cap
+  ctx.fillStyle = '#c87d55';
+  ctx.beginPath();
+  ctx.arc(px, py - 45, 11.5, Math.PI, 0, false);
+  ctx.fill();
+  ctx.fillRect(px - 12, py - 46, 24, 3);
+
+  // Eyes (shifted slightly toward facing direction)
+  ctx.fillStyle = '#1e1e26';
+  const eyeOffset = player.facing * 3;
+  ctx.beginPath();
+  ctx.arc(px - 3 + eyeOffset, py - 42, 1.5, 0, Math.PI * 2);
+  ctx.arc(px + 3 + eyeOffset, py - 42, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function update(deltaTime) {
   elapsedTime += deltaTime;
   updateEmbers(deltaTime);
+  updatePlayer(deltaTime);
 }
 
 function render() {
@@ -217,6 +325,7 @@ function render() {
   drawKilnChamber(640, FLOOR_Y, 130, 210, glowPulse);
   drawKilnDecorations();
   drawFloor();
+  drawPlayer();
   drawEmbers();
 }
 
