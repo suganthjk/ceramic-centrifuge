@@ -60,10 +60,10 @@ const ORE_TYPES = {
 };
 
 const oreTokens = [
-  { id: 'ore-1', type: ORE_TYPES.KAOLIN_QUARTZ, x: 255, y: FLOOR_Y + 42 },
-  { id: 'ore-2', type: ORE_TYPES.PUMICE_ASH, x: 315, y: FLOOR_Y + 86 },
-  { id: 'ore-3', type: ORE_TYPES.IRONSTONE, x: 490, y: FLOOR_Y + 82 },
-  { id: 'ore-4', type: ORE_TYPES.COBALT_GALENA, x: 550, y: FLOOR_Y + 42 }
+  { id: 'ore-1', type: ORE_TYPES.KAOLIN_QUARTZ, x: 255, y: FLOOR_Y + 42, drumIndex: 0, orbitAngle: 0, orbitRadius: 36 },
+  { id: 'ore-2', type: ORE_TYPES.PUMICE_ASH, x: 315, y: FLOOR_Y + 86, drumIndex: 1, orbitAngle: 1.5, orbitRadius: 38 },
+  { id: 'ore-3', type: ORE_TYPES.IRONSTONE, x: 490, y: FLOOR_Y + 82, drumIndex: 2, orbitAngle: 3.1, orbitRadius: 34 },
+  { id: 'ore-4', type: ORE_TYPES.COBALT_GALENA, x: 550, y: FLOOR_Y + 42, drumIndex: 3, orbitAngle: 4.7, orbitRadius: 36 }
 ];
 let centrifugeModeKey = 'SEPARATE';
 let drumRotationSpeed = 2.0;
@@ -843,10 +843,68 @@ function drawInteractionUI() {
   ctx.fillText(`Drum: ${drumRotationSpeed.toFixed(1)} rad/s (${dirLabel}) [-/+] [Q]`, 24, 48);
 }
 
+function updateOres(deltaTime) {
+  const centrifuge = interactiveObjects.find((o) => o.id === 'centrifuge');
+  if (!centrifuge || !centrifuge.active) return;
+
+  for (const token of oreTokens) {
+    const drum = densityDrums[token.drumIndex];
+    if (!drum) continue;
+
+    const weightFactor = token.type.weight === 'lightweight' ? 1.25 : 0.75;
+    token.orbitAngle += drumRotationSpeed * drumRotationDir * weightFactor * deltaTime;
+    token.x = drum.x + Math.cos(token.orbitAngle) * token.orbitRadius;
+    token.y = drum.y + Math.sin(token.orbitAngle) * token.orbitRadius;
+  }
+
+  checkOreCollisions();
+}
+
+function checkOreCollisions() {
+  // Ore-to-ore collision detection & separation
+  for (let i = 0; i < oreTokens.length; i++) {
+    for (let j = i + 1; j < oreTokens.length; j++) {
+      const a = oreTokens[i];
+      const b = oreTokens[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.type.radius + b.type.radius;
+
+      if (dist > 0 && dist < minDist) {
+        const overlap = (minDist - dist) / 2;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+      }
+    }
+  }
+
+  // Ore-to-player basic collision detection
+  const playerCenterY = player.y - player.height * 0.45;
+  const playerRadius = 20;
+  for (const token of oreTokens) {
+    const dx = token.x - player.x;
+    const dy = token.y - playerCenterY;
+    const dist = Math.hypot(dx, dy);
+    const minDist = playerRadius + token.type.radius;
+
+    if (dist > 0 && dist < minDist) {
+      const overlap = minDist - dist;
+      token.x += (dx / dist) * overlap;
+      token.y += (dy / dist) * overlap;
+    }
+  }
+}
+
 function update(deltaTime) {
   elapsedTime += deltaTime;
   updateEmbers(deltaTime);
   updatePlayer(deltaTime);
+  updateOres(deltaTime);
 
   const centrifuge = interactiveObjects.find((o) => o.id === 'centrifuge');
   const mode = CENTRIFUGE_MODES[centrifugeModeKey];
