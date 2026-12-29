@@ -84,6 +84,14 @@ let score = 0;
 let level = 1;
 let collectedLightweight = 0;
 let collectedHeavyweight = 0;
+let thermalCracksActive = false; // Kept inactive in the introduction kiln chamber
+let introBannerTimer = 4.0;
+
+const thermalCracks = [
+  { points: [[110, 320], [135, 345], [125, 375]] },
+  { points: [[670, 310], [648, 340], [662, 370]] },
+  { points: [[340, 490], [385, 515], [420, 505]] }
+];
 
 const oreTokens = [
   { id: 'ore-1', type: ORE_TYPES.KAOLIN_QUARTZ, x: 255, y: FLOOR_Y + 42, drumIndex: 0, orbitAngle: 0, orbitRadius: 36, state: 'orbiting', orbitTimer: 0 },
@@ -545,6 +553,23 @@ function drawDensityDrums() {
   }
 }
 
+function drawThermalCracks() {
+  if (!thermalCracksActive) return;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 110, 40, 0.75)';
+  ctx.lineWidth = 2;
+  for (const crack of thermalCracks) {
+    ctx.beginPath();
+    crack.points.forEach(([x, y], idx) => {
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawCollectorRings() {
   for (const ring of collectorRings) {
     ctx.save();
@@ -924,7 +949,19 @@ function drawInteractionUI() {
   ctx.font = '12px system-ui, -apple-system, sans-serif';
   ctx.fillText(`Collected Ores: ${totalCollected}`, CANVAS_WIDTH - 109, 48);
   ctx.font = '11px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`Light: ${collectedLightweight}  |  Heavy: ${collectedHeavyweight}`, CANVAS_WIDTH - 109, 68);
+  // Introduction Kiln Chamber banner
+  if (introBannerTimer > 0) {
+    ctx.fillStyle = 'rgba(20, 12, 9, 0.85)';
+    ctx.fillRect(CANVAS_WIDTH / 2 - 170, 96, 340, 36);
+    ctx.strokeStyle = '#c87d55';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(CANVAS_WIDTH / 2 - 170, 96, 340, 36);
+    ctx.fillStyle = '#ffd082';
+    ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Introduction Kiln Chamber', CANVAS_WIDTH / 2, 114);
+  }
 }
 
 function updateOres(deltaTime) {
@@ -1052,6 +1089,9 @@ function update(deltaTime) {
   if (interactionMessageTimer > 0) {
     interactionMessageTimer = Math.max(0, interactionMessageTimer - deltaTime);
   }
+  if (introBannerTimer > 0) {
+    introBannerTimer = Math.max(0, introBannerTimer - deltaTime);
+  }
 }
 
 function render() {
@@ -1069,6 +1109,7 @@ function render() {
   drawDensityDrums();
   drawKilnDecorations();
   drawFloor();
+  drawThermalCracks();
   drawCollectorRings();
   if (centrifuge) {
     drawCentrifugeConnections(centrifuge);
