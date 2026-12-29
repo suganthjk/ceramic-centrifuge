@@ -99,6 +99,13 @@ const windGust = {
 };
 let levelComplete = false;
 let level2HazardTimer = 45.0;
+let gameState = 'playing'; // 'playing' | 'won' | 'gameover'
+const restartButtonRect = {
+  x: CANVAS_WIDTH / 2 - 95,
+  y: CANVAS_HEIGHT / 2 + 32,
+  width: 190,
+  height: 38
+};
 const advancedCentrifugeNodes = [
   { id: 'centrifuge-left', x: 245, y: FLOOR_Y + 25, rotation: 0, drumIndices: [0, 1] },
   { id: 'centrifuge-right', x: 555, y: FLOOR_Y + 25, rotation: 0, drumIndices: [2, 3] }
@@ -266,10 +273,35 @@ canvas.addEventListener('wheel', (e) => {
   showMessage(`Drum Speed: ${drumRotationSpeed.toFixed(1)} rad/s`);
 }, { passive: false });
 
+function resetGame() {
+  score = 0;
+  level = 1;
+  collectedLightweight = 0;
+  collectedHeavyweight = 0;
+  thermalCracksActive = false;
+  for (const crack of thermalCracks) crack.growth = 0;
+  windGust.active = false;
+  windGust.strength = 95;
+  levelComplete = false;
+  level2HazardTimer = 45.0;
+  tutorialStep = 'rotate';
+  hasRotatedDrums = false;
+  introBannerTimer = 4.0;
+  gameState = 'playing';
+}
+
 canvas.addEventListener('click', (e) => {
   const pos = getCanvasCoords(e);
   mouse.x = pos.x;
   mouse.y = pos.y;
+
+  if (gameState === 'won' || gameState === 'gameover') {
+    const b = restartButtonRect;
+    if (pos.x >= b.x && pos.x <= b.x + b.width && pos.y >= b.y && pos.y <= b.y + b.height) {
+      resetGame();
+    }
+    return;
+  }
 
   if (levelComplete) {
     const b = continueButtonRect;
@@ -1149,6 +1181,49 @@ function drawInteractionUI() {
     ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
     ctx.fillText('Continue to Level 2', CANVAS_WIDTH / 2, b.y + b.height / 2);
   }
+
+  // Win & Game Over screens
+  if (gameState === 'won' || gameState === 'gameover') {
+    ctx.fillStyle = 'rgba(12, 8, 6, 0.8)';
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    const boxW = 400;
+    const boxH = 180;
+    const boxX = CANVAS_WIDTH / 2 - boxW / 2;
+    const boxY = CANVAS_HEIGHT / 2 - boxH / 2;
+    const isWin = gameState === 'won';
+
+    ctx.fillStyle = '#241915';
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.strokeStyle = isWin ? '#5f9e8f' : '#e06024';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+    ctx.fillStyle = isWin ? '#9be0ce' : '#ff8a50';
+    ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+    ctx.fillText(isWin ? 'You Win!' : 'Game Over', CANVAS_WIDTH / 2, boxY + 38);
+
+    ctx.fillStyle = '#e4e4ec';
+    ctx.font = '13px system-ui, -apple-system, sans-serif';
+    ctx.fillText(
+      isWin ? 'Both kiln chambers mastered!' : 'Hazards overwhelmed the chamber!',
+      CANVAS_WIDTH / 2,
+      boxY + 70
+    );
+    ctx.fillStyle = '#ffd082';
+    ctx.fillText(`Final Score: ${score}`, CANVAS_WIDTH / 2, boxY + 95);
+
+    const b = restartButtonRect;
+    const isHovered =
+      mouse.x >= b.x && mouse.x <= b.x + b.width &&
+      mouse.y >= b.y && mouse.y <= b.y + b.height;
+
+    ctx.fillStyle = isHovered ? '#d9cbb8' : '#c87d55';
+    ctx.fillRect(b.x, b.y, b.width, b.height);
+    ctx.fillStyle = '#121216';
+    ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
+    ctx.fillText(isWin ? 'Play Again' : 'Retry', CANVAS_WIDTH / 2, b.y + b.height / 2);
+  }
 }
 
 function updateWindGust(deltaTime) {
@@ -1353,18 +1428,14 @@ function update(deltaTime) {
     tutorialStep = 'complete';
     levelComplete = true;
     showMessage('All required ores collected!');
-  } else if (level >= 2 && !levelComplete) {
+  } else if (level >= 2 && !levelComplete && gameState === 'playing') {
     level2HazardTimer = Math.max(0, level2HazardTimer - deltaTime);
     if (totalCollectedNow >= REQUIRED_ORES) {
-      levelComplete = true;
-      showMessage('Level 2 Complete! Hazards contained.');
+      gameState = 'won';
+      showMessage('You Win! Both levels completed!');
     } else if (level2HazardTimer <= 0) {
-      // Reset Level 2 timer & cracks if overwhelmed
-      level2HazardTimer = 45.0;
-      collectedLightweight = 0;
-      collectedHeavyweight = 0;
-      for (const crack of thermalCracks) crack.growth = 0;
-      showMessage('Hazards overwhelmed the stage! Retrying Level 2.');
+      gameState = 'gameover';
+      showMessage('Game Over! Hazards overwhelmed the stage.');
     }
   }
 }
