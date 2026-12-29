@@ -289,6 +289,10 @@ window.addEventListener('keydown', (e) => {
     hasRotatedDrums = true;
     showMessage(`Drum Direction: ${drumRotationDir === 1 ? 'Clockwise' : 'Counter-CW'}`);
   }
+  if (!keys[key] && key === 'r') {
+    resetGame();
+    showMessage('Game Restarted!');
+  }
   keys[key] = true;
 });
 
@@ -1438,6 +1442,14 @@ function checkOreCollisions() {
 function update(deltaTime) {
   elapsedTime += deltaTime;
   updateEmbers(deltaTime);
+
+  if (gameState !== 'playing' || levelComplete) {
+    if (interactionMessageTimer > 0) {
+      interactionMessageTimer = Math.max(0, interactionMessageTimer - deltaTime);
+    }
+    return;
+  }
+
   updatePlayer(deltaTime);
   updateWindGust(deltaTime);
   updateThermalCracks(deltaTime);
@@ -1553,7 +1565,7 @@ function render() {
 }
 
 function gameLoop(timestamp) {
-  const deltaTime = (timestamp - lastTime) / 1000;
+  const deltaTime = Math.min(0.05, (timestamp - lastTime) / 1000);
   lastTime = timestamp;
 
   update(deltaTime);
