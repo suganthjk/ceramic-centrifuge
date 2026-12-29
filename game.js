@@ -279,6 +279,7 @@ canvas.addEventListener('click', (e) => {
       collectedHeavyweight = 0;
       thermalCracksActive = true;
       windGust.strength = 135;
+      introBannerTimer = 4.0;
       showMessage('Level 2: Advanced Centrifuge & Thermal Cracks!');
     }
     return;
@@ -1078,7 +1079,8 @@ function drawInteractionUI() {
     ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Introduction Kiln Chamber', CANVAS_WIDTH / 2, 114);
+    const chamberTitle = level >= 2 ? 'Advanced Pottery Kiln Chamber' : 'Introduction Kiln Chamber';
+    ctx.fillText(chamberTitle, CANVAS_WIDTH / 2, 114);
   }
 
   // Bottom-center guided tutorial prompt
