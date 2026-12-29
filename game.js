@@ -1,8 +1,12 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-const GAME_WIDTH = canvas.width;
-const GAME_HEIGHT = canvas.height;
+const CANVAS_WIDTH = 800;
+const CANVAS_HEIGHT = 600;
+const BACKGROUND_COLOR = '#1e1e26';
+
+canvas.width = CANVAS_WIDTH;
+canvas.height = CANVAS_HEIGHT;
 
 let lastTime = 0;
 
@@ -11,14 +15,14 @@ function update(deltaTime) {
 }
 
 function render() {
-  ctx.fillStyle = '#1e1e26';
-  ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  ctx.fillStyle = BACKGROUND_COLOR;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
   ctx.fillStyle = '#e4e4ec';
   ctx.font = '24px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Ceramic Centrifuge - Canvas Initialized', GAME_WIDTH / 2, GAME_HEIGHT / 2);
+  ctx.fillText('Ceramic Centrifuge', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
 }
 
 function gameLoop(timestamp) {

@@ -16,18 +16,22 @@ html, body {
 }
 
 #game-container {
+  width: 100vw;
+  height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  padding: 16px;
 }
 
 #gameCanvas {
   display: block;
   background-color: #1e1e26;
   border: 2px solid #3a3a4a;
-  border-radius: 6px;
+  border-radius: 8px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
   max-width: 100%;
   max-height: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
 }
